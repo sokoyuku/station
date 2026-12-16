@@ -1,0 +1,159 @@
+# Station config. Credentials live in station_secret.toml.
+#
+# Before the first start:
+# 1. Set STATION_ADMIN_TOKEN and each access_point.
+# 2. Fill CONSUL_USERNAME and CONSUL_PASSWORD in the secret. That Consul account
+#    owns the prototypes created below. It must already exist. A local prototype
+#    also needs that account's conductor public key to match the key this
+#    station uses. See LOCAL_CONDUCTOR_* below.
+# 3. The id and token values below are placeholders. The first start must use
+#    --signin. Sign-in creates any missing prototype for the signed-in account
+#    and rewrites id and token in this file. Later starts can use --no-signin.
+#
+# Each prototype loads the class for its kind.
+#
+#   PYTHONPATH=station/src python3 -m station.run_station \
+#     --config /path/to/station.toml \
+#     --secret /path/to/station_secret.toml \
+#     --signin --app
+#
+# Paths below are relative to the process working directory.
+
+CONSUL_URL = "https://api.sokoyuku.com"
+# Consul and conductor hostnames must be this name or a subdomain of it.
+# development and dev also allow localhost. A leading "*." is stored without it.
+SERVICE_ADDRESS_SUFFIX = "sokoyuku.com"
+STATION_SECRET_FILE = "station_secret.toml"
+DB_PATH = "db/station.db"
+DB_BACKEND = "sqlite"
+WIPE_ON_RESTART = false
+FS_ROOT = "fs"
+STATION_APP = true
+
+# Private token entered in the station console.
+STATION_ADMIN_TOKEN = ""
+
+TELEGRAM_API_URL = "https://api.telegram.org"
+TELEGRAM_WEBHOOK_MODE = true
+DISCORD_API_URL = "https://discord.com/api/v9"
+WHATSAPP_CLOUD_API_URL = "https://graph.facebook.com"
+QQ_API_URL = "https://api.sgroup.qq.com"
+QQ_TOKEN_URL = "https://bots.qq.com/app/getAppAccessToken"
+
+# Optional. Read only when a hosted prototype is local. An omitted or empty
+# value takes the default.
+# PRIVATE_KEY_PATH: create db/local_conductor_key.pem beside DB_PATH.
+# PUBLIC_KEY_PATH: that private path plus .pub. Station writes the public token there.
+# ADDRESS: http://SERVER_HOST:SERVER_PORT. Set a public URL when Telegram or
+# another platform must call this station from outside this machine.
+# WHATSAPP_BRIDGE_DIR, WHATSAPP_SESSION_DIR, and NODE are environment variables,
+# not keys in this file. Bridge dir defaults to scripts/whatsapp-bridge, session
+# dir to whatsapp_sessions beside the database, and NODE to node on PATH.
+LOCAL_CONDUCTOR_PRIVATE_KEY_PATH = "local_conductor_key.pem"
+LOCAL_CONDUCTOR_PUBLIC_KEY_PATH = "local_conductor_key.pem.pub"
+LOCAL_CONDUCTOR_ADDRESS = ""
+
+SERVER_HOST = "localhost"
+SERVER_PORT = 8880
+
+LOG_DIR_PATH = "logs"
+LOG_LEVEL = "INFO"
+LOG_FORMAT = "%(asctime)s - [%(request_id)s] - %(name)s - %(levelname)s - %(message)s"
+LOG_MAX_BYTES = 10485760
+LOG_BACKUP_COUNT = 5
+SMOOTHING_WINDOW = 100
+
+REQUEST_DEDUPE_TTL_SECONDS = 3600
+DEDUPE_CLEANUP_INTERVAL_SECONDS = 600
+
+STATION_INBOUND_WORKERS = 4
+STATION_INBOUND_QUEUE = 32768
+STATION_INBOUND_AT_LEAST_ONCE = true
+STATION_OUTBOUND_CONCURRENCY = 0
+STATION_LISTEN_BACKLOG = 8192
+STATION_INSTANCE_ISOLATE_AFTER = 3
+STATION_OUTBOUND_RETRY_ATTEMPTS = 3
+STATION_OUTBOUND_RETRY_BASE_SECONDS = 0.5
+STATION_OUTBOUND_CIRCUIT_FAILURES = 5
+STATION_OUTBOUND_CIRCUIT_COOLDOWN_SECONDS = 1.0
+STATION_LOGIN_DEVICE_BURST_GROK = 5
+STATION_LOGIN_DEVICE_BURST_GPT = 5
+STATION_USER_AGENT = "station"
+
+STATION_LOGIN_START_WAIT_SECONDS = 10
+STATION_LOGIN_DEVICE_LIMIT_SECONDS = 5
+STATION_LOGIN_DEVICE_LIMIT_CAP_SECONDS = 60
+STATION_CODEX_INFLIGHT = 4
+STATION_CODEX_PAUSE_SECONDS = 30
+STATION_ACCOUNT_BACKOFF_CAP_SECONDS = 60
+STATION_CONNECT_TIMEOUT_SECONDS = 10
+STATION_IO_TIMEOUT_SECONDS = 60
+STATION_LONG_IO_TIMEOUT_SECONDS = 300
+STATION_TURN_TIMEOUT_SECONDS = 1800
+STATION_STREAM_IDLE_TIMEOUT_SECONDS = 120
+STATION_WS_READ_TIMEOUT_SECONDS = 90
+STATION_PROCESS_STOP_TIMEOUT_SECONDS = 5
+STATION_LOCK_TIMEOUT_SECONDS = 1800
+STATION_DB_TIMEOUT_SECONDS = 60
+STATION_IDLE_WAIT_TIMEOUT_SECONDS = 30
+STATION_DRAIN_TIMEOUT_SECONDS = 30
+STATION_INBOUND_RETRY_BASE_SECONDS = 0.25
+STATION_INBOUND_RETRY_MAX_SECONDS = 30
+STATION_INBOUND_RETRY_MAX_ATTEMPTS = 32
+STATION_OTP_TTL_SECONDS = 360
+STATION_OTP_MAX_ATTEMPTS = 5
+STATION_TYPING_INTERVAL_SECONDS = 4
+STATION_CLI_MAX_RUNNING = 8
+STATION_CLI_MAX_KEPT = 32
+STATION_CLI_DEFAULT_WAIT_SECONDS = 60
+STATION_CLI_MAX_WAIT_SECONDS = 300
+STATION_TRANSCRIPT_CHARS = 1200
+STATION_CONSUL_TIMEOUT_SECONDS = 30
+STATION_CONDUCTOR_TIMEOUT_SECONDS = 300
+
+[[prototypes]]
+name = "Local Hermes"
+description = """
+## Local Hermes
+
+Private local bridge to Hermes.
+
+- Runs on your Conductor access point
+- WhatsApp and WeChat accounts can be linked with a QR code
+"""
+id = 1
+token = "pending-hermes"
+kind = "hermes"
+config_file = "hermes.toml"
+type = "subscription"
+access_point = ""
+is_local = true
+whatsapp_qr = true
+weixin_qr = true
+private = true
+max_chats = 5
+call_support = false
+
+[[prototypes]]
+name = "Local Eva"
+description = """
+## Local Eva
+
+Eva on your Conductor.
+
+- Private
+- Link WhatsApp and WeChat with a QR code
+- Voice calls when call support is on
+"""
+id = 2
+token = "pending-eva"
+kind = "eva"
+config_file = "eva.toml"
+type = "subscription"
+access_point = ""
+is_local = true
+whatsapp_qr = true
+weixin_qr = true
+private = true
+max_chats = 5
+call_support = false
