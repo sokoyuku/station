@@ -1,0 +1,24 @@
+# Public Hermes settings. Put API keys in secret.toml.
+
+[hermes]
+# root =
+# workspace =
+# python =
+
+[model]
+provider = "custom"
+model = ""
+approvals_mode = "always"
+reasoning_effort = "none"
+
+[local_llm]
+base_url = ""
+context_window = 65536
+max_output = 8192
+
+[voice]
+reply_mode = "off"
+
+[config]
+memory_enabled = true
+disabled_toolsets = []

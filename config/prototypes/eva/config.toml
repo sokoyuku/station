@@ -1,0 +1,40 @@
+# Public Eva settings. Put api_key in secret.toml.
+
+[model]
+model = "grok-4.7"
+base_url = "https://api.x.ai/v1"
+
+[oauth]
+reuse_grok_cli_auth = false
+reuse_codex_cli_auth = false
+
+[history]
+max_messages = 20
+fetch_n = 20
+context_window = 128000
+
+[round]
+timeout_s = 60
+
+[voice]
+reply_mode = "voice_only"
+tts_voice_id = "eve"
+tts_language = "en"
+
+[realtime]
+model = "grok-voice-latest"
+voice = "eve"
+sample_rate = 24000
+chat_transcripts = false
+
+[image]
+model = "grok-imagine-image"
+
+[video]
+model = "grok-imagine-video"
+
+[limits]
+video_poll_interval_s = 5
+video_poll_timeout_s = 240
+max_tasks = 3
+unread_limit = 50

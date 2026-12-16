@@ -1,27 +1,28 @@
-# Station config. Credentials live in station_secret.toml.
+# Station config. Credentials and [[prototypes]] live in the secret file.
+# Copy config/secret.toml.sample to station_secret.toml. Git ignores *secret.toml and *secrets.toml.
 #
 # Before the first start:
-# 1. Set STATION_ADMIN_TOKEN and each access_point.
-# 2. Fill CONSUL_USERNAME and CONSUL_PASSWORD in the secret. That Consul account
-#    owns the prototypes created below. It must already exist. A local prototype
+# 1. Set STATION_ADMIN_TOKEN and each access_point in the secret.
+# 2. Set CONSUL_USERNAME and CONSUL_PASSWORD in the secret, or export them.
+#    CONSUL_PASSWORD cannot go in this file.
+#    That Consul account owns the prototypes in the secret. It must already exist. A local prototype
 #    also needs that account's conductor public key to match the key this
 #    station uses. See LOCAL_CONDUCTOR_* below.
-# 3. The id and token values below are placeholders. The first start must use
-#    --signin. Sign-in creates any missing prototype for the signed-in account
-#    and rewrites id and token in this file. Later starts can use --no-signin.
+# 3. The id and token values in the secret are placeholders. The first start
+#    must use --signin. Sign-in creates any missing prototype for the signed-in
+#    account and rewrites id and token in the secret. Later starts can use
+#    --no-signin.
 #
 # Each prototype loads the class for its kind.
 #
 #   PYTHONPATH=station/src python3 -m station.run_station \
-#     --config /path/to/station.toml \
 #     --secret /path/to/station_secret.toml \
 #     --signin --app
 #
-# Paths below are relative to the process working directory.
+# This file is optional. An omitted or empty file uses the defaults below.
+# Paths are relative to the process working directory.
 
 CONSUL_URL = "https://api.sokoyuku.com"
-# Consul and conductor hostnames must be this name or a subdomain of it.
-# development and dev also allow localhost. A leading "*." is stored without it.
 SERVICE_ADDRESS_SUFFIX = "sokoyuku.com"
 STATION_SECRET_FILE = "station_secret.toml"
 DB_PATH = "db/station.db"
@@ -29,9 +30,6 @@ DB_BACKEND = "sqlite"
 WIPE_ON_RESTART = false
 FS_ROOT = "fs"
 STATION_APP = true
-
-# Private token entered in the station console.
-STATION_ADMIN_TOKEN = ""
 
 TELEGRAM_API_URL = "https://api.telegram.org"
 TELEGRAM_WEBHOOK_MODE = true
@@ -110,50 +108,3 @@ STATION_CLI_MAX_WAIT_SECONDS = 300
 STATION_TRANSCRIPT_CHARS = 1200
 STATION_CONSUL_TIMEOUT_SECONDS = 30
 STATION_CONDUCTOR_TIMEOUT_SECONDS = 300
-
-[[prototypes]]
-name = "Local Hermes"
-description = """
-## Local Hermes
-
-Private local bridge to Hermes.
-
-- Runs on your Conductor access point
-- WhatsApp and WeChat accounts can be linked with a QR code
-"""
-id = 1
-token = "pending-hermes"
-kind = "hermes"
-config_file = "hermes.toml"
-type = "subscription"
-access_point = ""
-is_local = true
-whatsapp_qr = true
-weixin_qr = true
-private = true
-max_chats = 5
-call_support = false
-
-[[prototypes]]
-name = "Local Eva"
-description = """
-## Local Eva
-
-Eva on your Conductor.
-
-- Private
-- Link WhatsApp and WeChat with a QR code
-- Voice calls when call support is on
-"""
-id = 2
-token = "pending-eva"
-kind = "eva"
-config_file = "eva.toml"
-type = "subscription"
-access_point = ""
-is_local = true
-whatsapp_qr = true
-weixin_qr = true
-private = true
-max_chats = 5
-call_support = false

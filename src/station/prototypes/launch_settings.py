@@ -124,9 +124,9 @@ def merge_fill(base, extra):
 
 def merge_launch_settings(model_settings, *, config_file=None, secret_file=None, overlay=None):
     ext_require("model_settings", model_settings, (dict,))
-    raw = load_optional_toml(config_file, "prototype config file")
+    raw = load_optional_toml(config_file, "prototype config file", secret=False)
     if secret_file:
-        raw = merge_nested(raw, load_optional_toml(secret_file, "prototype secret file"))
+        raw = merge_nested(raw, load_optional_toml(secret_file, "prototype secret file", secret=True))
     if model_settings:
         raw = merge_fill(raw, model_settings)
     if overlay:

@@ -56,11 +56,11 @@ async def handle_admin_sync_tokens(request):
     if not named:
         raise ExternalError("No named prototypes to sync")
 
-    config_path = config.config_file_path
-    if not config_path:
-        raise ExternalError("Config file path not available")
+    secret_path = config.secret_file_path
+    if not secret_path:
+        raise ExternalError("Secret file path not available")
     registry = app["tenants"]
-    text = Path(config_path).read_text(encoding="utf-8")
+    text = Path(secret_path).read_text(encoding="utf-8")
     original = text
     updated = []
     cookie_jar = aiohttp.CookieJar(unsafe=True)
@@ -89,7 +89,7 @@ async def handle_admin_sync_tokens(request):
             )
             updated.append({"prototype_id": ensured_id, "name": name})
     if text != original:
-        Path(config_path).write_text(text, encoding="utf-8")
+        Path(secret_path).write_text(text, encoding="utf-8")
     return web.json_response(
         {
             "result": 0,

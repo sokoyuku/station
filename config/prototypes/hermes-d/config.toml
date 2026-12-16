@@ -1,0 +1,45 @@
+# Public Hermes-d settings. Put API keys in secret.toml.
+
+[memory]
+unit_size = 2048
+index_size = 256
+max_working_memory_units = 16
+tokenizer_name = "Qwen/Qwen3-235B-A22B-Instruct-2507"
+allow_download = true
+tokenizer_dir = "tokenizers_cache"
+
+[memory.search]
+limit = 30
+
+[hermes]
+# root =
+# workspace =
+# python =
+
+[model]
+provider = "custom"
+model = ""
+approvals_mode = "off"
+reasoning_effort = "none"
+
+[local_llm]
+base_url = ""
+context_window = 65536
+max_output = 2048
+
+[voice]
+reply_mode = "off"
+delivery_method = "voice"
+
+[config]
+memory_enabled = false
+disabled_toolsets = ["vision", "memory"]
+
+[config.security]
+allow_private_urls = true
+
+[config.plugins]
+enabled = ["hermes-d"]
+
+[config.agent]
+max_turns = 20

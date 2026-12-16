@@ -1,0 +1,15 @@
+# Public Grok settings. Put the API key in secret.toml.
+
+[model]
+model = ""
+reasoning_effort = ""
+
+[workspace]
+# dir =
+
+[grok]
+# command = ["grok"]
+# home =
+
+[voice]
+reply_mode = "off"

@@ -1,0 +1,18 @@
+# Public Pi settings. Put API keys in secret.toml.
+
+[pi]
+# command =
+# session_root =
+# home =
+no_session = false
+
+[model]
+provider = ""
+model = ""
+thinking_level = ""
+
+[workspace]
+# dir =
+
+[voice]
+reply_mode = "off"

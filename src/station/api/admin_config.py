@@ -5,6 +5,7 @@ from pathlib import Path
 from aiohttp import web
 
 from station.api.http import read_json_object
+from station.config.config import SECRET_CONFIG_KEYS
 from station.api.token import _require_admin
 from station.config.reload import apply_reloaded_config, reload_from_disk
 from station.errors import ExternalError
@@ -277,7 +278,7 @@ def _prototype_pending(config, entry):
 
 
 def _prototypes(config):
-    raw = config.data.get("prototypes") or []
+    raw = getattr(config, "secret_data", {}).get("prototypes") or []
     rows = []
     if not isinstance(raw, list):
         return rows
@@ -365,12 +366,18 @@ def upsert_root_key(path, key, value):
 
 def _destination(config, key):
     secret = config.secret_file_path
+    if key in SECRET_CONFIG_KEYS:
+        if not secret:
+            raise ExternalError("%s must be set in the station secret file" % key)
+        return secret
     if secret and _file_has_root_key(secret, key):
         return secret
     path = config.config_file_path
-    if not path:
-        raise ExternalError("Config file path not available")
-    return path
+    if path:
+        return path
+    if secret:
+        return secret
+    raise ExternalError("Config file path not available")
 
 
 def _coerce(key, kind, value):
@@ -477,15 +484,15 @@ async def handle_admin_set_config(request):
 
     prototype_ids = []
     restart_prototypes = []
-    config_path = config.config_file_path
+    secret_path = config.secret_file_path
     for entry in prototypes:
         prototype_id, updates = _prototype_updates(entry)
         if not updates:
             continue
-        if not config_path:
-            raise ExternalError("Config file path not available")
-        if not update_prototype_table(config_path, prototype_id, updates):
-            raise ExternalError("prototype_id=%s is not in the config file" % prototype_id)
+        if not secret_path:
+            raise ExternalError("Secret file path not available")
+        if not update_prototype_table(secret_path, prototype_id, updates):
+            raise ExternalError("prototype_id=%s is not in the secret file" % prototype_id)
         prototype_ids.append(prototype_id)
         if any(key not in _LIVE_PROTOTYPE_KEYS for key in updates):
             restart_prototypes.append(prototype_id)

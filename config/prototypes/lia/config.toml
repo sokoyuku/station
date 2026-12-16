@@ -1,0 +1,43 @@
+# Public Lia settings. Put the Cloudflare account and token in secret.toml.
+
+[provider]
+name = "cloudflare"
+
+[model]
+model = "@cf/zai-org/glm-4.7-flash"
+max_tokens = 256
+
+[history]
+max_messages = 6
+
+[budget]
+free_neurons = 10000
+daily_usd_cap = 1.00
+max_models = 100
+search_fraction = 0.20
+
+[pricing]
+neuron_usd_per_thousand = 0.011
+
+[rate]
+global_rps = 4
+global_burst = 8
+per_user_rps = 0.1
+per_user_burst = 2
+max_in_flight = 8
+per_user_in_flight = 1
+queue_wait_s = 15
+
+[search]
+enabled = true
+provider = "linkup"
+usd_per_thousand = 5.00
+gateway_id = "default"
+per_message = 2
+limit = 3
+
+[limits]
+max_input_chars = 8000
+short_input_tokens = 1500
+search_extra_tokens = 500
+timeout_s = 60

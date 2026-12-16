@@ -155,10 +155,10 @@ async def handle_admin_update_prototype_token(request):
         if cfg.id is not None and cfg.id == tenant.id:
             cfg.token = new_token
             break
-    config_file_path = config.config_file_path
-    if not config_file_path:
-        raise ExternalError("Config file path not available")
-    _persist_prototypes_array_token(config_file_path, tenant.id, new_token)
+    secret_file_path = config.secret_file_path
+    if not secret_file_path:
+        raise ExternalError("Secret file path not available")
+    _persist_prototypes_array_token(secret_file_path, tenant.id, new_token)
     return web.json_response(
         {"result": 0, "msg": "ok", "data": {"grace_seconds": grace_seconds, "prototype_id": tenant.id}},
         status=200,
@@ -330,11 +330,11 @@ async def handle_admin_add_prototype(request):
         ensure_local_conductor(app)
 
     if persist:
-        config_file_path = config.config_file_path
-        if not config_file_path:
-            raise ExternalError("Config file path not available")
+        secret_file_path = config.secret_file_path
+        if not secret_file_path:
+            raise ExternalError("Secret file path not available")
         _append_prototypes_table(
-            config_file_path,
+            secret_file_path,
             prototype_id=prototype_id,
             token=token,
             kind=kind,

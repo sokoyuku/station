@@ -1,0 +1,17 @@
+# Public Codex settings. Put API keys in secret.toml.
+
+[codex]
+# root =
+# home =
+# command =
+# app_server_args = []
+
+[model]
+provider = ""
+model = ""
+approval_policy = "always"
+sandbox = ""
+reasoning_effort = ""
+
+[workspace]
+# dir =

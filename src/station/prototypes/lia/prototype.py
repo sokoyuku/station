@@ -52,7 +52,15 @@ class LiaPrototype(Prototype):
         return await super().start()
 
     def _build_settings(self, model_settings=None):
-        return LiaSettings.from_data(self.prototype_config.config)
+        from station.config.config import load_optional_toml, merge_nested
+
+        raw = dict(self.prototype_config.config or {})
+        secret_file = self.secret_file or self.prototype_config.secret_file
+        if secret_file:
+            raw = merge_nested(raw, load_optional_toml(secret_file, "prototype secret file", secret=True))
+        if model_settings:
+            raw = merge_nested(raw, model_settings)
+        return LiaSettings.from_data(raw)
 
     def _gate(self, settings):
         gates = self.app.setdefault("lia_gates", {})

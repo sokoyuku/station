@@ -28,7 +28,9 @@ weixin_accounts/
 
 .env
 .env.*
-*_secret.toml
+# Filled secret configs (*secret.toml and *secrets.toml). Samples end in .toml.sample.
+*secret.toml
+*secrets.toml
 *.pem
 *.pem.pub
 

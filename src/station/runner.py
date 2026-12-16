@@ -10,6 +10,7 @@ import tomllib
 from pathlib import Path
 
 from .station import Station
+from station.config.config import DEFAULT_CONSUL_URL, reject_public_secrets, require_config_path
 from station import logger
 from station.client.consul import consul_timeout
 from station.client.retry import client_session, ensure_prototype_failure_text
@@ -49,12 +50,17 @@ def _checked_consul_url(url: str, config: dict | None = None) -> str:
     set_service_suffix(suffix)
     return require_service_address(url)
 
-def _load_toml_dict(path: str) -> dict:
+def _load_toml_dict(path: str, *, secret: bool) -> dict:
+    label = "Station secret file" if secret else "Station config file"
+    require_config_path(path, label, secret=secret)
     data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     return ext_dict("TOML root", data)
 
-def _load_merged_config(*, config_path: str, secret_path_override: str | None = None) -> tuple[dict, str]:
-    config = _load_toml_dict(config_path)
+def _load_merged_config(*, config_path: str | None = None, secret_path_override: str | None = None) -> tuple[dict, str]:
+    path = (config_path or "").strip()
+    config = _load_toml_dict(path, secret=False) if path else {}
+    config.pop("prototypes", None)
+    reject_public_secrets(config, "Station config file")
     secret_path = (
         (secret_path_override or "").strip()
         or _get_env("STATION_SECRET_FILE")
@@ -64,9 +70,19 @@ def _load_merged_config(*, config_path: str, secret_path_override: str | None = 
         return config, ""
     if not Path(secret_path).is_file():
         raise RuntimeError(f"STATION_SECRET_FILE not found: {secret_path}")
-    secrets = _load_toml_dict(secret_path)
+    secrets = _load_toml_dict(secret_path, secret=True)
     merged = dict(config)
     merged.update(secrets)
+    return merged, secret_path
+
+
+def _require_prototype_secret(config_path: str | None = None, secret_path_override: str | None = None) -> tuple[dict, str]:
+    merged, secret_path = _load_merged_config(
+        config_path=config_path,
+        secret_path_override=secret_path_override,
+    )
+    if not secret_path:
+        raise RuntimeError("STATION_SECRET_FILE is required")
     return merged, secret_path
 
 def _resolve_admin_token(
@@ -79,9 +95,10 @@ def _resolve_admin_token(
     if token:
         return token
     path = (config_path or "").strip() or _get_env("STATION_CONFIG_FILE") or ""
-    if not path:
+    secret = (secret_path or "").strip() or _get_env("STATION_SECRET_FILE") or ""
+    if not path and not secret:
         return ""
-    config, _ = _load_merged_config(config_path=path, secret_path_override=secret_path)
+    config, _ = _load_merged_config(config_path=path, secret_path_override=secret)
     return _get_config_str(config, "STATION_ADMIN_TOKEN")
 
 def _require_consul_credentials(config: dict) -> tuple[str, str]:
@@ -489,24 +506,18 @@ async def sync_prototype(
     desired_overrides: dict[str, object] | None = None,
     default_type: str | None = None,
 ) -> int:
-    config_path = (config_path or "").strip() or _get_env("STATION_CONFIG_FILE")
-    if not config_path:
-        raise RuntimeError("STATION_CONFIG_FILE is required")
+    config_path = (config_path or "").strip() or _get_env("STATION_CONFIG_FILE") or ""
 
-    config_file = Path(config_path)
-    raw = config_file.read_bytes()
-    config, _secret_path = _load_merged_config(
-        config_path=config_path,
-        secret_path_override=secret_path_override,
-    )
+    config, secret_path = _require_prototype_secret(config_path, secret_path_override)
+    secret_file = Path(secret_path)
+    raw = secret_file.read_bytes()
 
     consul_url = (
         (consul_url_override or "").strip()
         or _get_env("CONSUL_URL")
         or _get_config_str(config, "CONSUL_URL")
+        or DEFAULT_CONSUL_URL
     )
-    if not consul_url:
-        raise RuntimeError("CONSUL_URL is required")
     consul_url = _checked_consul_url(consul_url, config)
 
     named = _collect_named_prototypes(config)
@@ -560,7 +571,7 @@ async def sync_prototype(
             verified_tokens.append(ensured_token)
 
         if new_text != old_text:
-            config_file.write_text(new_text, encoding="utf-8")
+            secret_file.write_text(new_text, encoding="utf-8")
 
         for token in verified_tokens:
             ok = await _verify_station_token(session=session, consul_url=consul_url, token=token)
@@ -678,9 +689,12 @@ def _run_update_token(args: argparse.Namespace) -> int:
                     grace_seconds=args.grace_seconds,
                     prototype_id=args.prototype_id,
                 )
-                if config_path and args.prototype_id is not None:
-                    config_file = Path(config_path)
-                    old_text = config_file.read_text(encoding="utf-8")
+                if args.prototype_id is not None and (
+                    config_path or (args.secret_path or "").strip() or _get_env("STATION_SECRET_FILE")
+                ):
+                    _merged, secret_path = _require_prototype_secret(config_path, args.secret_path)
+                    secret_file = Path(secret_path)
+                    old_text = secret_file.read_text(encoding="utf-8")
                     lines = old_text.splitlines(keepends=True)
                     ranges = _find_prototypes_table_ranges(lines)
                     id_pattern = re.compile(r"^\s*id\s*=\s*(\d+)\s*(#.*)?$")
@@ -702,23 +716,17 @@ def _run_update_token(args: argparse.Namespace) -> int:
                             old_text, name, {"token": new_token}
                         )
                         if new_text != old_text:
-                            config_file.write_text(new_text, encoding="utf-8")
+                            secret_file.write_text(new_text, encoding="utf-8")
                         break
                 return
 
-            if not config_path:
-                raise RuntimeError("STATION_CONFIG_FILE is required when --prototype-token is not provided")
-            config, _secret_path = _load_merged_config(
-                config_path=config_path,
-                secret_path_override=args.secret_path,
-            )
+            config, secret_path = _require_prototype_secret(config_path, args.secret_path)
             consul_url = (
                 (args.consul_url or "").strip()
                 or _get_env("CONSUL_URL")
                 or _get_config_str(config, "CONSUL_URL")
+                or DEFAULT_CONSUL_URL
             )
-            if not consul_url:
-                raise RuntimeError("CONSUL_URL is required when --prototype-token is not provided")
             consul_url = _checked_consul_url(consul_url, config)
 
             named = _collect_named_prototypes(config)
@@ -748,8 +756,8 @@ def _run_update_token(args: argparse.Namespace) -> int:
                 password=consul_password,
             )
 
-            config_file = Path(config_path)
-            old_text = config_file.read_text(encoding="utf-8")
+            secret_file = Path(secret_path)
+            old_text = secret_file.read_text(encoding="utf-8")
             new_text = old_text
 
             for entry in named:
@@ -779,7 +787,7 @@ def _run_update_token(args: argparse.Namespace) -> int:
                 )
 
             if new_text != old_text:
-                config_file.write_text(new_text, encoding="utf-8")
+                secret_file.write_text(new_text, encoding="utf-8")
 
     asyncio.run(run_update())
     return 0
@@ -804,9 +812,6 @@ def _run_attach_prototype(args: argparse.Namespace) -> int:
             if args.do_signin:
                 if prototype_id is not None or token:
                     raise RuntimeError("do not pass --prototype-id/--prototype-token with --signin")
-                config_path = (args.config_path or "").strip() or _get_env("STATION_CONFIG_FILE") or ""
-                if not config_path:
-                    raise RuntimeError("STATION_CONFIG_FILE (or --config) is required with --signin")
                 config, _secret_path = _load_merged_config(
                     config_path=config_path,
                     secret_path_override=args.secret_path,
@@ -815,9 +820,8 @@ def _run_attach_prototype(args: argparse.Namespace) -> int:
                     (args.consul_url or "").strip()
                     or _get_env("CONSUL_URL")
                     or _get_config_str(config, "CONSUL_URL")
+                    or DEFAULT_CONSUL_URL
                 )
-                if not consul_url:
-                    raise RuntimeError("CONSUL_URL is required with --signin")
                 consul_url = _checked_consul_url(consul_url, config)
                 if not name:
                     raise RuntimeError("--name/--prototype-name is required with --signin")

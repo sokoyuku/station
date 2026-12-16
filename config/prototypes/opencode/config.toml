@@ -1,0 +1,22 @@
+# Public OpenCode settings. Put API keys in secret.toml.
+
+[model]
+provider = ""
+model = ""
+approvals_mode = "always"
+
+[server]
+hostname = "127.0.0.1"
+port_start = 19200
+port_end = 19990
+
+[workspace]
+# dir =
+
+[local_llm]
+base_url = ""
+context_window = 32768
+max_output = 8192
+
+[voice]
+reply_mode = "off"

@@ -10,7 +10,7 @@ from station.client.conductor import configure_outbound_concurrency
 from station.client.retry import apply_retry_config, client_connector, client_session
 from station.runtime import apply_runtime
 from station.access import require_service_address, set_service_env
-from station.config.config import Config
+from station.config.config import Config, require_config_path
 from station.config.reload import apply_reloaded_config, reload_from_disk
 from station.database.database import create_database, wipe_station_runtime_data
 from station.api.routes import Routes
@@ -93,9 +93,15 @@ class Station:
             if token is not None:
                 only.token = token
             if prototype_config_file is not None:
-                only.config_file = ext_str("prototype_config_file", prototype_config_file, default="").strip() or None
+                prototype_config_file = ext_str("prototype_config_file", prototype_config_file, default="").strip() or None
+                if prototype_config_file is not None:
+                    prototype_config_file = require_config_path(prototype_config_file, "prototype_config_file", secret=False)
+                only.config_file = prototype_config_file
             if prototype_secret_file is not None:
-                only.secret_file = ext_str("prototype_secret_file", prototype_secret_file, default="").strip() or None
+                prototype_secret_file = ext_str("prototype_secret_file", prototype_secret_file, default="").strip() or None
+                if prototype_secret_file is not None:
+                    prototype_secret_file = require_config_path(prototype_secret_file, "prototype_secret_file", secret=True)
+                only.secret_file = prototype_secret_file
         if station_app is not None:
             self.config.station_app = ext_bool("station_app", station_app)
 

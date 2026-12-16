@@ -157,14 +157,9 @@ def _restore_postmaster(dst: Config, src: Config) -> None:
     dst.hosted_prototypes = hosted
 
 def reload_from_disk(current_config: Config) -> dict[str, Any]:
-    config_path = current_config.config_file_path
-    if not config_path or not config_path.strip():
-        raise ExternalError("missing config_file_path")
-    secret_path = current_config.secret_file_path
-
     loaded = Config(
-        config_file=config_path,
-        secret_file=secret_path,
+        config_file=current_config.config_file_path,
+        secret_file=current_config.secret_file_path,
     )
     applied = _sighup_diffs(current_config, loaded)
     pending_restart = _postmaster_diffs(current_config, loaded)

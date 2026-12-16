@@ -6,6 +6,45 @@ from station.access import require_service_address, set_service_env, set_service
 from station.errors import ExternalError
 from station.prototypes.boundary import ext_bool, ext_dict, ext_int, ext_list, ext_require, ext_str, parse_env_float, parse_env_int
 
+DEFAULT_CONSUL_URL = "https://api.sokoyuku.com"
+DEFAULT_FS_ROOT = "fs"
+DEFAULT_SERVER_HOST = "localhost"
+DEFAULT_SERVER_PORT = 8880
+
+def config_basename(path):
+    return os.path.basename(str(path).replace("\\", "/").strip())
+
+def is_secret_config_name(path):
+    name = config_basename(path)
+    return name.endswith("secret.toml") or name.endswith("secrets.toml")
+
+SECRET_CONFIG_KEYS = (
+    "CONSUL_PASSWORD",
+    "DB_DSN",
+    "STATION_ADMIN_TOKEN",
+    "TELEGRAM_WEBHOOK_SECRET",
+)
+
+def reject_public_secrets(data, label):
+    found = [key for key in SECRET_CONFIG_KEYS if key in data]
+    if found:
+        where = "it" if len(found) == 1 else "them"
+        raise ExternalError(
+            "%s must not contain %s; put %s in the station secret file" % (label, ", ".join(found), where)
+        )
+
+def require_config_path(path, label, *, secret):
+    text = str(path).strip()
+    name = config_basename(text)
+    if not name.endswith(".toml"):
+        raise ExternalError("%s must end with .toml" % label)
+    secret_name = is_secret_config_name(name)
+    if secret and not secret_name:
+        raise ExternalError("%s must be named *secret.toml or *secrets.toml" % label)
+    if not secret and secret_name:
+        raise ExternalError("%s must not be a secret file" % label)
+    return text
+
 def load_toml_file(path, label):
     if not os.path.exists(path):
         raise ExternalError("%s not found: %s" % (label, path))
@@ -13,10 +52,11 @@ def load_toml_file(path, label):
         data = tomllib.load(f)
     return ext_dict(label, data)
 
-def load_optional_toml(path, label="config file"):
+def load_optional_toml(path, label="config file", *, secret=False):
     if not path:
         return {}
     ext_require(label, path, (str,))
+    path = require_config_path(path, label, secret=secret)
     resolved = path if os.path.isabs(path) else os.path.abspath(path)
     return load_toml_file(resolved, label)
 
@@ -126,31 +166,40 @@ class Config:
             if env_config_path:
                 explicit_config_path = env_config_path
 
+        public_data = {}
         if explicit_config_path:
-            self.data.update(load_toml_file(explicit_config_path, "Station config file"))
+            explicit_config_path = require_config_path(explicit_config_path, "Station config file", secret=False)
+            public_data = load_toml_file(explicit_config_path, "Station config file")
+            reject_public_secrets(public_data, "Station config file")
             self.config_file_path = explicit_config_path
 
         secret_from_arg = (secret_file or "").strip() if secret_file else ""
         secret_from_env = (os.environ.get("STATION_SECRET_FILE") or "").strip()
-        secret_from_data = self.data.get("STATION_SECRET_FILE")
+        secret_from_data = public_data.get("STATION_SECRET_FILE")
         if secret_from_data is not None:
             secret_from_data = ext_str("STATION_SECRET_FILE", secret_from_data)
         else:
             secret_from_data = ""
         explicit_secret_path = secret_from_arg or secret_from_env or secret_from_data or None
+        secret_data = {}
         if explicit_secret_path:
-            self.data.update(load_toml_file(explicit_secret_path, "Station secret file"))
+            explicit_secret_path = require_config_path(explicit_secret_path, "Station secret file", secret=True)
+            secret_data = load_toml_file(explicit_secret_path, "Station secret file")
             self.secret_file_path = explicit_secret_path
+        public_data.pop("prototypes", None)
+        self.data.update(public_data)
+        self.data.update(secret_data)
+        self.secret_data = secret_data
 
         self.env = self._get_str("ENV", "")
         self.service_address_suffix = set_service_suffix(self._get_str("SERVICE_ADDRESS_SUFFIX", "sokoyuku.com"))
         set_service_env(self.env)
-        self.consul_url = self._get_str("CONSUL_URL", "")
+        self.consul_url = self._get_str("CONSUL_URL", DEFAULT_CONSUL_URL)
         if self.consul_url.strip():
             require_service_address(self.consul_url)
-        self.fs_root = self._get_str("FS_ROOT", "").strip()
-        self.host = self._get_str("SERVER_HOST", None, allow_none=True)
-        self.port = self._get_int("SERVER_PORT", None, allow_none=True)
+        self.fs_root = self._get_str("FS_ROOT", DEFAULT_FS_ROOT).strip()
+        self.host = self._get_str("SERVER_HOST", DEFAULT_SERVER_HOST)
+        self.port = self._get_int("SERVER_PORT", DEFAULT_SERVER_PORT)
         self.server = self._load_server_config()
         self.admin_token = self._get_str("STATION_ADMIN_TOKEN", "").strip()
         self.station_app = self._get_bool("STATION_APP", False)
@@ -424,14 +473,8 @@ class Config:
         token = ext_str(
             f"{label}.token",
             self._field_or_default(raw, "token", ""),
-        )
-        token_key = ext_str(
-            f"{label}.token_key",
-            self._field_or_default(raw, "token_key", ""),
         ).strip()
-        if token_key:
-            token = self._get_str(token_key, "").strip()
-        if not token.strip():
+        if not token:
             raise ExternalError(f"{label}.token is required")
         kind = ext_str(
             f"{label}.kind",
@@ -445,6 +488,8 @@ class Config:
         )
         if config_file is not None:
             config_file = config_file.strip() or None
+            if config_file is not None:
+                config_file = require_config_path(config_file, f"{label}.config_file", secret=False)
         secret_file = ext_require(
             f"{label}.secret_file",
             self._field_or_default(raw, "secret_file", None),
@@ -453,6 +498,8 @@ class Config:
         )
         if secret_file is not None:
             secret_file = secret_file.strip() or None
+            if secret_file is not None:
+                secret_file = require_config_path(secret_file, f"{label}.secret_file", secret=True)
         if "max_models" in raw and raw["max_models"] is not None:
             cap = ext_int(f"{label}.max_models", raw["max_models"])
             if cap < 0:
@@ -479,12 +526,14 @@ class Config:
         )
 
     def _load_prototype_configs(self) -> list[PrototypeConfig]:
-        raw_list = self.data.get("prototypes")
+        if not self.secret_file_path:
+            raise ExternalError("Station secret file is required")
+        raw_list = self.secret_data.get("prototypes")
         if raw_list is None:
-            raise ExternalError("At least one [[prototypes]] entry is required")
+            raise ExternalError("At least one [[prototypes]] entry is required in the station secret file")
         raw_list = ext_list("prototypes", raw_list)
         if not raw_list:
-            raise ExternalError("At least one [[prototypes]] entry is required")
+            raise ExternalError("At least one [[prototypes]] entry is required in the station secret file")
 
         hosted: list[PrototypeConfig] = []
         for i, entry in enumerate(raw_list):
