@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Station</title>
+    <script>
+      (function () {
+        var key = 'station-theme';
+        var pref = 'system';
+        try {
+          var stored = localStorage.getItem(key);
+          if (stored === 'day' || stored === 'night' || stored === 'system') pref = stored;
+        } catch (e) {}
+        var night = pref === 'night' || (pref !== 'day' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', night ? 'night' : 'day');
+        document.documentElement.style.colorScheme = night ? 'dark' : 'light';
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script type="module" crossorigin src="/assets/index-9xIG8_0m.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BjoaRwPs.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>
